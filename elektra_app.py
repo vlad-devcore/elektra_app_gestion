@@ -24,11 +24,28 @@ app = Flask(__name__)
 # EasyOCR se inicializa UNA sola vez al arrancar
 # gpu=False → funciona en cualquier máquina sin GPU
 # ─────────────────────────────────────────────────
-print("⏳ Cargando modelo EasyOCR (solo la primera vez)...")
-reader = easyocr.Reader(['es', 'en'], gpu=False)
-print("✅ EasyOCR listo.")
+import gc
+import os
 
+_reader = None   # instancia global, cargada lazy
 
+def get_reader():
+    """
+    Carga EasyOCR la primera vez que se necesita y lo reutiliza.
+    Lazy loading → Render Free no crashea en el arranque.
+    """
+    global _reader
+    if _reader is None:
+        print("⏳ Cargando EasyOCR por primera vez...")
+        _reader = easyocr.Reader(
+            ['es', 'en'],
+            gpu=False,
+            model_storage_directory=os.environ.get(
+                'EASYOCR_MODULE_PATH', os.path.expanduser('~/.EasyOCR')
+            )
+        )
+        print("✅ EasyOCR listo.")
+    return _reader
 # ─────────────────────────────────────────────────
 # PRE-PROCESAMIENTO DE IMAGEN
 # ─────────────────────────────────────────────────
@@ -292,6 +309,7 @@ def ocr():
         img_np   = np.array(img_proc)
         img_h, img_w = img_np.shape[:2]
 
+        reader = get_reader()           
         resultados = reader.readtext(
             img_np,
             detail=1,
@@ -301,6 +319,7 @@ def ocr():
             low_text=0.3,
             link_threshold=0.3,
         )
+        gc.collect()  
 
         print("\n── OCR RAW ──")
         for bbox, txt, conf in resultados:

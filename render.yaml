@@ -1,0 +1,40 @@
+# render.yaml — Configuración declarativa de Render
+# Coloca este archivo en la RAÍZ de tu repositorio GitHub
+# Render lo detecta automáticamente al conectar el repo
+
+services:
+  - type: web
+    name: vendepro-mv
+    runtime: python
+    region: oregon          # oregon es el más rápido para México
+    plan: free
+
+    # ── Build
+    buildCommand: pip install -r requirements.txt
+
+    # ── Start: 1 solo worker con preload para compartir EasyOCR en memoria
+    startCommand: >
+      gunicorn elektra_app:app
+      --workers 1
+      --threads 4
+      --timeout 120
+      --bind 0.0.0.0:$PORT
+      --preload
+      --max-requests 100
+      --max-requests-jitter 20
+
+    # ── Variables de entorno
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.0
+      - key: EASYOCR_MODULE_PATH
+        value: /opt/render/project/.easyocr
+      # Optimizaciones de memoria para PyTorch en 512MB
+      - key: OMP_NUM_THREADS
+        value: "1"
+      - key: OPENBLAS_NUM_THREADS
+        value: "1"
+      - key: MKL_NUM_THREADS
+        value: "1"
+      - key: TOKENIZERS_PARALLELISM
+        value: "false"
